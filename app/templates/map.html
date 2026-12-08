@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} — Городской Контроль{% endblock %}
+
+{% block content %}
+<h2 class="mb-4"><i class="bi bi-map me-2"></i>Интерактивная карта жалоб</h2>
+
+<!-- Фильтры карты -->
+<div class="card shadow mb-4">
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label">Категория</label>
+                <select id="filterCategory" class="form-select">
+                    <option value="">Все категории</option>
+                    {% for cat in categories %}
+                    <option value="{{ cat.slug }}">{{ cat.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Статус</label>
+                <select id="filterStatus" class="form-select">
+                    <option value="">Все</option>
+                    <option value="pending">Ожидает</option>
+                    <option value="in_progress">В работе</option>
+                    <option value="resolved">Решено</option>
+                </select>
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                <button id="applyFilters" class="btn btn-primary w-100">
+                    <i class="bi bi-funnel me-1"></i>Применить
+                </button>
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                <button id="myLocation" class="btn btn-outline-info w-100">
+                    <i class="bi bi-geo-alt me-1"></i>Моё место
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Карта -->
+<div class="card shadow">
+    <div class="card-body p-0">
+        <div id="map" style="height: 600px; width: 100%;"></div>
+    </div>
+</div>
+
+<!-- Легенда -->
+<div class="card shadow mt-4">
+    <div class="card-body">
+        <h6><i class="bi bi-info-circle me-2"></i>Легенда</h6>
+        <div class="d-flex flex-wrap gap-3">
+            <span><span class="badge bg-warning text-dark me-1"></span> Ожидает</span>
+            <span><span class="badge bg-info me-1"></span> В работе</span>
+            <span><span class="badge bg-success me-1"></span> Решено</span>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Данные карты загружаются из API
+const complaintsData = [];
+let map;
+let markers = [];
+let userMarker = null;
+let userLat = 55.7558;
+let userLng = 37.6173;
+
+// Цвета маркеров по статусу
+const statusColors = {
+    'pending': '#ffc107',
+    'in_progress': '#0dcaf0',
+    'resolved': '#198754'
+};
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Инициализация карты
+    map = L.map('map').setView([userLat, userLng], 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap'
+    }).addTo(map);
+
+    // Загрузка жалоб
+    fetch('/complaints/api')
+        .then(response => response.json())
+        .then(data => {
+            window.allComplaints = data;
+            window.filteredComplaints = data;
+            addMarkers(data);
+        });
+
+    // Кнопка фильтров
+    document.getElementById('applyFilters').addEventListener('click', applyFilters);
+
+    // Моё местоположение
+    document.getElementById('myLocation').addEventListener('click', function() {
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(function(pos) {
+                userLat = pos.coords.latitude;
+                userLng = pos.coords.longitude;
+                map.setView([userLat, userLng], 15);
+
+                if (userMarker) {
+                    userMarker.setLatLng([userLat, userLng]);
+                } else {
+                    userMarker = L.circleMarker([userLat, userLng], {
+                        radius: 8, fillColor: '#0d6efd', color: '#fff',
+                        weight: 2, fillOpacity: 1
+                    }).addTo(map).bindPopup('Вы здесь');
+                }
+            });
+        }
+    });
+});
+
+function addMarkers(complaints) {
+    // Удаляем старые маркеры
+    markers.forEach(m => map.removeLayer(m));
+    markers = [];
+
+    complaints.forEach(function(c) {
+        if (!c.latitude || !c.longitude) return;
+
+        const color = statusColors[c.status] || '#6c757d';
+        const icon = L.divIcon({
+            className: 'custom-marker',
+            html: `<div style="background-color: ${color}; width: 20px; height: 20px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);"></div>`,
+            iconSize: [20, 20],
+            iconAnchor: [10, 10]
+        });
+
+        const marker = L.marker([c.latitude, c.longitude], { icon: icon })
+            .addTo(map)
+            .bindPopup(`
+                <strong>${c.title}</strong><br>
+                <small>${c.category} · ${c.district}</small><br>
+                <small>${c.status_display} · ${c.created_at}</small><br>
+                <a href="${c.url}" class="btn btn-sm" style="background-color: #0d6efd; color: #fff; border-color: #0d6efd;">Подробнее</a>
+            `);
+
+        markers.push(marker);
+    });
+}
+
+function applyFilters() {
+    const cat = document.getElementById('filterCategory').value;
+    const status = document.getElementById('filterStatus').value;
+
+    const filtered = window.allComplaints.filter(function(c) {
+        let match = true;
+        if (cat && c.category !== cat) match = false;
+        if (status && c.status !== status) match = false;
+        return match;
+    });
+
+    window.filteredComplaints = filtered;
+    addMarkers(filtered);
+}
+</script>
+{% endblock %}
