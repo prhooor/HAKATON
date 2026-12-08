@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} — Городской Контроль{% endblock %}
+
+{% block content %}
+<h2 class="mb-4"><i class="bi bi-speedometer2 me-2"></i>Панель администратора</h2>
+
+<!-- Карточки статистики -->
+<div class="row g-4 mb-5">
+    <div class="col-md-4">
+        <div class="card shadow-sm border-start border-4 border-primary">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-1">Всего заявок</h6>
+                        <h2 class="mb-0">{{ stats.total }}</h2>
+                    </div>
+                    <i class="bi bi-file-earmark-text text-primary" style="font-size: 2.5rem; opacity: 0.3;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm border-start border-4 border-warning">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-1">Ожидает</h6>
+                        <h2 class="mb-0 text-warning">{{ stats.pending }}</h2>
+                    </div>
+                    <i class="bi bi-hourglass-split text-warning" style="font-size: 2.5rem; opacity: 0.3;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm border-start border-4 border-info">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-1">В работе</h6>
+                        <h2 class="mb-0 text-info">{{ stats.in_progress }}</h2>
+                    </div>
+                    <i class="bi bi-tools text-info" style="font-size: 2.5rem; opacity: 0.3;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm border-start border-4 border-success">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-1">Решено</h6>
+                        <h2 class="mb-0 text-success">{{ stats.resolved }}</h2>
+                    </div>
+                    <i class="bi bi-check-circle text-success" style="font-size: 2.5rem; opacity: 0.3;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm border-start border-4 border-primary">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-1">Новых за неделю</h6>
+                        <h2 class="mb-0">{{ stats.new_this_week }}</h2>
+                    </div>
+                    <i class="bi bi-plus-circle text-primary" style="font-size: 2.5rem; opacity: 0.3;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm border-start border-4 border-secondary">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-1">Пользователей</h6>
+                        <h2 class="mb-0">{{ stats.users }}</h2>
+                    </div>
+                    <i class="bi bi-people text-secondary" style="font-size: 2.5rem; opacity: 0.3;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Нерешённые жалобы -->
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card shadow">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-list-check me-2"></i>Последние заявки</h5>
+                <a href="{{ url_for('admin.manage_complaints') }}" class="btn btn-sm btn-outline-primary">
+                    Управление
+                </a>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Заголовок</th>
+                                <th>Категория</th>
+                                <th>Район</th>
+                                <th>Статус</th>
+                                <th>Дата</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for c in recent %}
+                            <tr>
+                                <td>
+                                    <a href="{{ url_for('complaints.detail', complaint_id=c.id) }}" class="text-decoration-none">
+                                        {{ c.title }}
+                                    </a>
+                                </td>
+                                <td><span class="badge bg-secondary">{{ c.category.name }}</span></td>
+                                <td>{{ c.district.name }}</td>
+                                <td>
+                                    <span class="badge status-badge-{{ c.status }}">{{ c.get_status_display() }}</span>
+                                </td>
+                                <td><small>{{ c.created_at.strftime('%d.%m.%Y') }}</small></td>
+                            </tr>
+                            {% endfor %}
+                            {% if not recent %}
+                            <tr>
+                                <td colspan="5" class="text-center text-muted py-3">Нет заявок</td>
+                            </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Нерешённые -->
+    <div class="col-lg-4">
+        <div class="card shadow">
+            <div class="card-header bg-warning text-dark">
+                <h5 class="mb-0"><i class="bi bi-exclamation-triangle me-2"></i>Требуют внимания</h5>
+            </div>
+            <div class="card-body p-0">
+                {% for c in unresolved %}
+                <div class="border-bottom p-3">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div class="flex-grow-1">
+                            <a href="{{ url_for('complaints.detail', complaint_id=c.id) }}" class="text-decoration-none text-dark">
+                                <strong class="small">{{ c.title[:50] }}{% if c.title|length > 50 %}...{% endif %}</strong>
+                            </a>
+                            <div class="mt-1">
+                                <span class="badge {% if c.get_score() > 0 %}bg-success{% elif c.get_score() < 0 %}bg-danger{% else %}bg-secondary{% endif %}">
+                                    {{ c.get_score() }} баллов
+                                </span>
+                                <small class="text-muted ms-1">{{ c.get_total_votes() }} голосов</small>
+                            </div>
+                        </div>
+                        <span class="badge status-badge-{{ c.status }} ms-2">{{ c.get_status_display() }}</span>
+                    </div>
+                    <small class="text-muted">{{ c.created_at.strftime('%d.%m.%Y') }}</small>
+                </div>
+                {% endfor %}
+                {% if not unresolved %}
+                <p class="text-center text-muted py-3">Всё в порядке! Нет нерешённых жалоб.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
